@@ -35,27 +35,27 @@ final class ProbaTest: XCTestCase {
     // Ways out of the icon, each followed by the question for the location (WebKit bug 332895: a closed sheet refuses everything until the app is swiped away).
     func test5SheetThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
     func test6AllowedThenSheet() { icon("b", "ProbaB", answer: yes, taps: 1); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
-    func test7NavThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); row(0.58); sleep(4); shot("nav"); closeSheet(); ask("after-nav", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
-    func test8SafariThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.66, "safari"); ask("after-safari", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
-    func test9MapsThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.74, "maps"); ask("after-maps", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test7NavThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); row(0.609); sleep(12); shot("nav"); closeSheet(); ask("after-nav", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test8SafariThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.683, "safari"); ask("after-safari", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test9MapsThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.758, "maps"); ask("after-maps", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
     func testASettingAllowThenSheet() {
         safariTab("b", answer: yes); allowEverywhere()
         icon("b", "ProbaB", answer: yes, taps: 1); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes)
     }
-    func testBInsideTheSheet() { icon("b", "ProbaB", answer: no, taps: 1); row(0.50); sleep(5); shot("sheet"); ask("inside-sheet", answer: yes); closeSheet(); ask("after-sheet", answer: yes) }
+    func testBInsideTheSheet() { icon("b", "ProbaB", answer: no, taps: 1); row(0.535); sleep(12); shot("sheet"); ask("inside-sheet", answer: yes); closeSheet(); ask("after-sheet", answer: yes) }
 
     // MARK: steps
 
     func row(_ y: Double) { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap() }
-    func again() { row(0.82); sleep(3) }
-    func sheet() { row(0.50); sleep(5); shot("sheet"); closeSheet() }
+    func again() { row(0.833); sleep(6); loaded("again") }
+    func sheet() { row(0.535); sleep(12); shot("sheet"); for a in [webapp, view, sb] where a == sb || a.state == .runningForeground { dump("sheet", a) }; closeSheet() }
     func closeSheet() {
         if !tap(["Done", "Close"], in: [webapp, view, sb], nil, 5) { shot("no-done"); for a in [webapp, view] { dump("no-done", a) }; row(0.09) }
         sleep(2); shot("sheet-closed")
     }
     func outside(_ y: Double, _ name: String) {
-        row(y); sleep(3); shot("\(name)-1")
-        tap(["Open"], in: [sb, webapp, view], nil, 3); sleep(4); shot("\(name)-2")
+        row(y); sleep(6); shot("\(name)-1")
+        tap(["Open"], in: [sb, webapp, view], nil, 3); sleep(6); shot("\(name)-2")
         openIcon("ProbaB")
     }
     /// What a person does: swipes the app away in the app switcher.
@@ -124,7 +124,7 @@ final class ProbaTest: XCTestCase {
         let i = sb.icons[name].firstMatch
         for _ in 0..<3 where !(i.exists && i.isHittable) { sb.swipeLeft(); sleep(1) }
         if !i.exists { dump("no-icon-\(name)", sb); shot("no-icon"); continueAfterFailure = false; XCTFail("no icon \(name)"); return }
-        i.tap(); sleep(5); shot("\(name)-open")
+        i.tap(); sleep(3); loaded(name); shot("\(name)-open")
     }
 
     func open(_ path: String) {
@@ -143,14 +143,33 @@ final class ProbaTest: XCTestCase {
     /// Taps the middle of the screen (the page is one big button) and answers every question that follows.
     func ask(_ name: String, answer: [String]) {
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
-        for n in 1...3 {
-            sleep(2); shot("\(name)-\(n)")
+        // the question can take several seconds here; after an answer a second one may follow
+        var end = Date().addingTimeInterval(12), n = 0
+        while Date() < end {
             let from = [sb, safari, webapp, view].filter { $0 == sb || $0.state == .runningForeground }
-            for a in from { for e in a.alerts.allElementsBoundByIndex { print("PROBA \(name): question \"\(e.label)\" buttons \(e.buttons.allElementsBoundByIndex.map(\.label))") } }
-            if !tap(answer, in: from, nil, 2) { break }
-            print("PROBA \(name): answered \(answer[0])")
+            if let q = from.lazy.flatMap({ $0.alerts.allElementsBoundByIndex }).first {
+                n += 1; shot("\(name)-question-\(n)")
+                print("PROBA \(name): question \"\(q.label)\" buttons \(q.buttons.allElementsBoundByIndex.map(\.label))")
+                if tap(answer, in: from, nil, 3) { print("PROBA \(name): answered \(answer[0])"); end = Date().addingTimeInterval(7) } else { break }
+            }
+            usleep(500_000)
         }
-        sleep(3); shot("\(name)-end")
+        if n == 0 { print("PROBA \(name): no question") }
+        shot("\(name)-end")
+    }
+
+    /// The first start of a web app takes up to a minute here. The page has come when its own dark blue is on the screen.
+    func loaded(_ name: String) {
+        let end = Date().addingTimeInterval(100), start = Date()
+        repeat {
+            if let c = XCUIScreen.main.screenshot().image.cgImage, let px = c.cropping(to: CGRect(x: c.width / 12, y: c.height * 45 / 100, width: 1, height: 1)) {
+                var p = [UInt8](repeating: 0, count: 4)
+                CGContext(data: &p, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)?.draw(px, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+                if p[0] < 40 && p[2] > 35 && p[2] < 75 && p[2] > p[0] + 15 { print("PROBA \(name): page there after \(Int(Date().timeIntervalSince(start))) s"); sleep(2); return }
+            }
+            sleep(1)
+        } while Date() < end
+        shot("\(name)-never-loaded"); XCTFail("\(name): the page did not come")
     }
 
     /// Where iOS keeps the answers: the list in Settings, Privacy & Security, Location Services.
