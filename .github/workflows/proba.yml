@@ -11,8 +11,8 @@ jobs:
       matrix:
         include:
           # a free Mac is rare, so each job that gets one goes through everything, the most important first
-          - { group: one, tests: "testCAllowedThenReload test6AllowedThenSheet testDAllowedSafariReload testFAllowedNavReload testGRefusedThenReload" }
-          - { group: two, tests: "testDAllowedSafariReload testCAllowedThenReload test6AllowedThenSheet testEAllowedMapsReload testGRefusedThenReload" }
+          - { group: one, tests: "testHSheetReloadThenFirstAsk testCAllowedThenReload testDAllowedSafariReload test6AllowedThenSheet testFAllowedNavReload" }
+          - { group: two, tests: "testDAllowedSafariReload testHSheetReloadThenFirstAsk testCAllowedThenReload testGRefusedThenReload testEAllowedMapsReload" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TESTS: ${{ matrix.tests }}

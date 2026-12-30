@@ -51,6 +51,8 @@ final class ProbaTest: XCTestCase {
     func testEAllowedMapsReload() { icon("b", "ProbaB", answer: yes, taps: 1); outside(0.758, "maps"); reloads() }
     func testFAllowedNavReload() { icon("b", "ProbaB", answer: yes, taps: 1); row(0.609); sleep(12); shot("nav"); closeSheet(); reloads() }
     func testGRefusedThenReload() { icon("b", "ProbaB", answer: no, taps: 1); reloads() }
+    /// Nothing was asked or allowed before the sheet: the first question comes from the page that is loaded after it.
+    func testHSheetReloadThenFirstAsk() { icon("b", "ProbaB", answer: yes, taps: 0); sheet(); reloads() }
     func reloads() { again(); ask("reload-1", answer: yes); again(); ask("reload-2", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes); again(); ask("after-quit-reload", answer: yes) }
 
     // MARK: steps
