@@ -87,17 +87,30 @@ final class ProbaTest: XCTestCase {
     }
 
     func icon(_ path: String, _ name: String, answer: [String], taps: Int) {
-        open(path)
-        guard tap(["Page Menu", "PageFormatMenuButton", "More", "MoreMenuButton", "Share", "ShareButton"], in: [safari], "menu") else { return }
-        if !exists("Add to Home Screen", in: [safari, sb], 3) { tap(["Share", "ShareButton"], in: [safari], "share") }
-        if !exists("Add to Home Screen", in: [safari, sb], 4) { tap(["View More", "More"], in: [safari, sb], "view-more") }
-        for _ in 0..<4 where !exists("Add to Home Screen", in: [safari, sb], 2) { safari.swipeUp() }
-        guard tap(["Add to Home Screen"], in: [safari, sb], "add-to-home") else { return }
-        sleep(2); shot("\(name)-add-sheet")
-        guard tap(["Add"], in: [safari, sb, webapp], "add") else { return }
-        sleep(3)
+        for n in 1...3 where !hasIcon(name) { addIcon(path, name, last: n == 3) }
         openIcon(name)
         if taps > 0 { for n in 1...taps { ask("\(name)-icon-tap\(n)", answer: answer) } }
+    }
+
+    func hasIcon(_ name: String) -> Bool {
+        XCUIDevice.shared.press(.home); sleep(2)
+        return sb.icons[name].firstMatch.exists
+    }
+
+    /// Safari's page menu, Share, View More, Add to Home Screen, Add.
+    func addIcon(_ path: String, _ name: String, last: Bool) {
+        safari.terminate(); open(path)
+        let step = { (s: String) -> String? in last ? s : nil }, add = "Add to Home Screen"
+        guard tap(["Page Menu", "MoreMenuButton", "PageFormatMenuButton"], in: [safari], step("menu")) else { return }
+        guard tap(["Share", "ShareButton"], in: [safari], step("share")) else { return }
+        sleep(3)
+        if !exists(add, in: [safari, sb], 2) { tap(["View More"], in: [safari, sb], nil, 6); sleep(1) } // "More" is not tapped: it also ends the row of apps
+        for _ in 0..<4 where !exists(add, in: [safari, sb], 2) { safari.swipeUp() }
+        guard tap([add], in: [safari, sb], step("add-to-home")) else { shot("\(name)-no-add"); return }
+        // the button waits until the sheet has read the page's icon and manifest
+        let b = [safari, sb].map { $0.buttons["Add"].firstMatch }, end = Date().addingTimeInterval(40)
+        while Date() < end { if let e = b.first(where: { $0.exists && $0.isEnabled }) { shot("\(name)-add-sheet"); e.tap(); sleep(4); return }; usleep(400_000) }
+        shot("\(name)-add-never-enabled"); if last { dump("add-never-enabled", safari) }
     }
 
     func reopen(_ name: String) {
@@ -110,7 +123,7 @@ final class ProbaTest: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(2)
         let i = sb.icons[name].firstMatch
         for _ in 0..<3 where !(i.exists && i.isHittable) { sb.swipeLeft(); sleep(1) }
-        if !i.exists { dump("no-icon-\(name)", sb); XCTFail("no icon \(name)"); return }
+        if !i.exists { dump("no-icon-\(name)", sb); shot("no-icon"); continueAfterFailure = false; XCTFail("no icon \(name)"); return }
         i.tap(); sleep(5); shot("\(name)-open")
     }
 
@@ -132,7 +145,7 @@ final class ProbaTest: XCTestCase {
         sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         for n in 1...3 {
             sleep(2); shot("\(name)-\(n)")
-            let from = [sb, safari, webapp, view]
+            let from = [sb, safari, webapp, view].filter { $0 == sb || $0.state == .runningForeground }
             for a in from { for e in a.alerts.allElementsBoundByIndex { print("PROBA \(name): question \"\(e.label)\" buttons \(e.buttons.allElementsBoundByIndex.map(\.label))") } }
             if !tap(answer, in: from, nil, 2) { break }
             print("PROBA \(name): answered \(answer[0])")
