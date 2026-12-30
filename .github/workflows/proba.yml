@@ -4,16 +4,15 @@ permissions: { contents: read }
 jobs:
   proba:
     runs-on: xcode-27
-    timeout-minutes: 70
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       max-parallel: 2 # GitHub drops a job that finds no free Mac for 15 minutes
       matrix:
         include:
-          - { group: sheet, tests: "test5SheetThenAsk test6AllowedThenSheet testBInsideTheSheet" }
-          - { group: exits, tests: "test8SafariThenAsk test9MapsThenAsk test7NavThenAsk" }
-          - { group: first, tests: "test2FreshIconAllowed test3IconRefusedThenRetried test1SafariThenIconsAllowed" }
-          - { group: settings, tests: "testASettingAllowThenSheet test4SafariRefusedThenIcon" }
+          # a free Mac is rare, so each job that gets one goes through everything, the most important first
+          - { group: one, tests: "test5SheetThenAsk test6AllowedThenSheet test8SafariThenAsk test2FreshIconAllowed test9MapsThenAsk testASettingAllowThenSheet test3IconRefusedThenRetried" }
+          - { group: two, tests: "test6AllowedThenSheet test2FreshIconAllowed test5SheetThenAsk testBInsideTheSheet test7NavThenAsk test1SafariThenIconsAllowed test4SafariRefusedThenIcon" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TESTS: ${{ matrix.tests }}
