@@ -61,16 +61,21 @@ final class ProbaTest: XCTestCase {
         icon("b", "ProbaB", answer: yes, taps: 1); safariTab("a", answer: yes)
         locationSettings()
         let known = ["App Clips", "Share My Location", "Siri", "System Services", "Location Services", "Location Alerts", ""]
-        let names = settings.cells.allElementsBoundByIndex.map(\.label).filter { l in !known.contains { $0 == l || (!$0.isEmpty && l.hasPrefix($0)) } }
+        let names = settings.cells.allElementsBoundByIndex.map { $0.label.components(separatedBy: ",")[0] }.filter { !known.contains($0) }
         print("PROBA location-services lists \(names)")
         for n in names {
-            choose(n, "Never"); quit("ProbaB"); ask("icon-never-\(n.prefix(15))", answer: yes); safariTab("a", answer: yes)
-            locationSettings(); choose(n, "While Using the App"); quit("ProbaB"); ask("icon-using-\(n.prefix(15))", answer: yes)
-            locationSettings()
+            for choice in ["Never", "Ask Next Time", "While Using the App"] {
+                choose(n, choice); fresh(); ask("icon-\(choice)", answer: yes); again(); ask("icon-\(choice)-reload", answer: yes); locationSettings()
+            }
+            choose(n, "Never"); safariTab("a", answer: yes)
         }
     }
+    /// The app switcher shows the last used app in the middle, so the icon has to be open before it is swiped away.
+    func fresh() { openIcon("ProbaB"); quit("ProbaB") }
     func choose(_ name: String, _ choice: String) {
-        guard tap([name], in: [settings], "entry") else { return }
+        let row = settings.cells.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        guard row.exists else { print("PROBA no entry \(name)"); dump("no-entry", settings); return }
+        row.tap()
         sleep(2); shot("entry-\(name.prefix(15))"); dump("entry", settings)
         let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", choice)).firstMatch
         if e.exists { e.tap(); sleep(1) } else { print("PROBA no choice \(choice) for \(name)") }
@@ -80,7 +85,7 @@ final class ProbaTest: XCTestCase {
     func testKTakenAway() {
         icon("b", "ProbaB", answer: yes, taps: 1)
         for who in ["com.apple.webapp", "com.apple.SafariViewService", "com.apple.mobilesafari"] {
-            mac("revoke", who); quit("ProbaB"); ask("icon-without-\(who)", answer: yes); safariTab("a", answer: yes); mac("reset", who)
+            mac("revoke", who); fresh(); ask("icon-without-\(who)", answer: yes); again(); ask("icon-without-\(who)-reload", answer: yes); mac("reset", who)
         }
         locationSettings()
     }
