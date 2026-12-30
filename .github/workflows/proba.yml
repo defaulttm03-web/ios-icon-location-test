@@ -17,11 +17,13 @@ jobs:
       - run: brew install --quiet xcodegen && xcodegen generate
       - name: Build, and start a clean iPhone 17 meanwhile
         run: |
-          RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .version=="27.2")][0].identifier')
-          ID=$(xcrun simctl create Proba "iPhone 17" "$RT"); echo "ID=$ID" >> "$GITHUB_ENV"; echo "$RT $ID"
+          # two iOS 27.2 runtimes are installed and one of them is only for the iPhone Duo, so an iPhone 17 that is already there is used
+          ID=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | endswith("iOS-27-2")) | .value[] | select(.name=="iPhone 17")][0].udid')
+          [ "$ID" != null ] || { xcrun simctl list; exit 1; }
+          echo "ID=$ID" >> "$GITHUB_ENV"; echo "$ID"; date
           xcrun simctl boot "$ID"
           xcodebuild build-for-testing -project Proba.xcodeproj -scheme Proba -destination "id=$ID" -derivedDataPath build -quiet
-          xcrun simctl bootstatus "$ID" -b > /dev/null
+          date; xcrun simctl bootstatus "$ID" -b > /dev/null; date
       - name: Run the case
         run: |
           mkdir -p out
