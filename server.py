@@ -1,6 +1,6 @@
 """Test pages for the iOS simulator. /a/ is a bare page, /b/ has strict headers, a manifest and a service worker.
 Usage: python3 server.py <port> <log file>"""
-import json, socket, socketserver, sys, time
+import json, os, socket, socketserver, subprocess, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -10,6 +10,7 @@ APP_HEADERS = {
     "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Opener-Policy": "same-origin",
     "Permissions-Policy": "camera=(), microphone=(), payment=(), usb=()", "Cache-Control": "no-cache",
 }
+PROGRAMS = ("com.apple.webapp", "com.apple.SafariViewService", "com.apple.mobilesafari")
 MANIFEST = {"name": "ProbaB", "short_name": "ProbaB", "start_url": "./", "scope": "./", "display": "standalone", "icons": []}
 SW = "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(clients.claim()));self.addEventListener('fetch',e=>{if(e.request.method==='GET')e.respondWith(fetch(e.request))});"
 
@@ -38,6 +39,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(json.dumps(MANIFEST), "application/manifest+json")
         if p == "/b/sw.js":
             return self.reply(SW, "text/javascript; charset=utf-8")
+        part = p.split("/")
+        if len(part) == 4 and part[1] == "mac" and part[2] in ("revoke", "reset") and part[3] in PROGRAMS:  # the iPhone's permission for one program
+            r = subprocess.run(["xcrun", "simctl", "privacy", os.environ["ID"], part[2], "location", part[3]], capture_output=True, text=True, timeout=50)
+            return self.reply(f"exit {r.returncode} {(r.stdout + r.stderr).strip()[:200]}", "text/plain")
         self.reply("no", "text/plain", 404)
 
     def do_POST(self):

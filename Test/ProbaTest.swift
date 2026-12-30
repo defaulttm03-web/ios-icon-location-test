@@ -40,7 +40,7 @@ final class ProbaTest: XCTestCase {
     func test8SafariThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.683, "safari"); ask("after-safari", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
     func test9MapsThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.758, "maps"); ask("after-maps", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
     func testASettingAllowThenSheet() {
-        safariTab("b", answer: yes); allowEverywhere()
+        safariTab("b", answer: yes); everywhere("Allow")
         icon("b", "ProbaB", answer: yes, taps: 1); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes)
     }
     func testBInsideTheSheet() { icon("b", "ProbaB", answer: no, taps: 1); row(0.535); sleep(12); shot("sheet"); ask("inside-sheet", answer: yes); closeSheet(); ask("after-sheet", answer: yes) }
@@ -55,7 +55,52 @@ final class ProbaTest: XCTestCase {
     func testHSheetReloadThenFirstAsk() { icon("b", "ProbaB", answer: yes, taps: 0); sheet(); reloads() }
     func reloads() { again(); ask("reload-1", answer: yes); again(); ask("reload-2", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes); again(); ask("after-quit-reload", answer: yes) }
 
+    // Safari gets the location and the icon does not, also after it was swiped away and added again: which switch does that?
+    /// Every program that Location Services lists after both were allowed is set to Never, one at a time.
+    func testLNeverInSettings() {
+        icon("b", "ProbaB", answer: yes, taps: 1); safariTab("a", answer: yes)
+        locationSettings()
+        let known = ["App Clips", "Share My Location", "Siri", "System Services", "Location Services", "Location Alerts", ""]
+        let names = settings.cells.allElementsBoundByIndex.map(\.label).filter { l in !known.contains { $0 == l || (!$0.isEmpty && l.hasPrefix($0)) } }
+        print("PROBA location-services lists \(names)")
+        for n in names {
+            choose(n, "Never"); quit("ProbaB"); ask("icon-never-\(n.prefix(15))", answer: yes); safariTab("a", answer: yes)
+            locationSettings(); choose(n, "While Using the App"); quit("ProbaB"); ask("icon-using-\(n.prefix(15))", answer: yes)
+            locationSettings()
+        }
+    }
+    func choose(_ name: String, _ choice: String) {
+        guard tap([name], in: [settings], "entry") else { return }
+        sleep(2); shot("entry-\(name.prefix(15))"); dump("entry", settings)
+        let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", choice)).firstMatch
+        if e.exists { e.tap(); sleep(1) } else { print("PROBA no choice \(choice) for \(name)") }
+        shot("entry-\(name.prefix(15))-\(choice.prefix(5))")
+    }
+    /// The same from outside: the permission is taken from one program at a time.
+    func testKTakenAway() {
+        icon("b", "ProbaB", answer: yes, taps: 1)
+        for who in ["com.apple.webapp", "com.apple.SafariViewService", "com.apple.mobilesafari"] {
+            mac("revoke", who); quit("ProbaB"); ask("icon-without-\(who)", answer: yes); safariTab("a", answer: yes); mac("reset", who)
+        }
+        locationSettings()
+    }
+    /// Safari's own setting for all websites: Deny, then Ask, then Allow. Does the icon follow, and does it need to be closed first?
+    func testMSafariSetting() {
+        icon("b", "ProbaB", answer: yes, taps: 0)
+        for choice in ["Deny", "Ask", "Allow"] {
+            everywhere(choice); openIcon("ProbaB"); ask("icon-\(choice)-still-open", answer: yes)
+            quit("ProbaB"); ask("icon-\(choice)-closed", answer: yes); safariTab("a", answer: yes)
+        }
+    }
+
     // MARK: steps
+
+    /// The Mac under the iPhone does what the iPhone cannot do to itself.
+    func mac(_ what: String, _ who: String) {
+        let done = DispatchSemaphore(value: 0); var said = "no answer"
+        URLSession.shared.dataTask(with: URL(string: "http://localhost:8123/mac/\(what)/\(who)")!) { d, _, e in said = d.flatMap { String(data: $0, encoding: .utf8) } ?? "\(String(describing: e))"; done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 60); print("PROBA \(what) \(who): \(said)"); sleep(2)
+    }
 
     func row(_ y: Double) { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap() }
     func again() { row(0.833); sleep(6); loaded("again") }
@@ -80,8 +125,8 @@ final class ProbaTest: XCTestCase {
         sleep(2); shot("swiped-away")
         openIcon(name)
     }
-    /// Settings, Apps, Safari, Location, Other Websites: Allow.
-    func allowEverywhere() {
+    /// Settings, Apps, Safari, Location, Other Websites.
+    func everywhere(_ choice: String) {
         settings.terminate(); settings.launch(); sleep(2)
         for step in ["Apps", "Safari", "Location"] {
             let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@", step)).firstMatch
@@ -89,8 +134,8 @@ final class ProbaTest: XCTestCase {
             if e.exists { e.tap(); sleep(2) } else { dump("no-\(step)", settings); shot("no-\(step)"); XCTFail("no \(step)"); return }
         }
         shot("safari-location"); dump("safari-location", settings)
-        let all = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).allElementsBoundByIndex
-        all.last?.tap(); sleep(1); shot("safari-location-allow")
+        let all = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@", choice)).allElementsBoundByIndex
+        all.last?.tap(); sleep(1); shot("safari-location-\(choice)")
     }
 
     func safariTab(_ path: String, answer: [String]) {
