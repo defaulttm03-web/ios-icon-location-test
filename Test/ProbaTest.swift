@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 /// Adds a test page to the Home Screen through Safari, opens the icon and asks for the location.
