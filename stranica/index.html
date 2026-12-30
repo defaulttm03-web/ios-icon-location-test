@@ -6,7 +6,7 @@
 <title>{{NAME}}</title>
 <meta name="apple-mobile-web-app-title" content="{{NAME}}">
 {{HEAD}}
-<style>html,body{height:100%;margin:0}button{position:fixed;inset:0;width:100%;border:0;background:#123;color:#fff;font:600 28px system-ui}pre{position:fixed;left:12px;right:12px;bottom:90px;color:#fff;font:14px ui-monospace,monospace;white-space:pre-wrap;pointer-events:none}</style>
+<style>html,body{height:100%;margin:0}button,a{position:fixed;left:0;width:100%;height:8%;border:0;background:#345;color:#fff;font:600 20px system-ui;text-align:center}#ask{top:0;height:46%;background:#123}#sheet{top:46%}#nav{top:54%;background:#456}#safari{top:62%}#maps{top:70%;background:#456}#again{top:78%}pre{position:fixed;left:12px;right:12px;top:14px;color:#fff;font:14px ui-monospace,monospace;white-space:pre-wrap;pointer-events:none}</style>
 </head>
-<body><button id="ask">{{NAME}}</button><pre id="out"></pre><script src="page.js"></script></body>
+<body><button id="ask">{{NAME}}</button><a id="sheet" target="_blank" rel="noopener" href="http://127.0.0.1:8123/b/">sheet</a><a id="nav" href="http://127.0.0.1:8123/b/">nav</a><a id="safari" href="x-safari-https://example.com/">safari</a><a id="maps" href="maps://?daddr=43.8563,18.4131">maps</a><button id="again">again</button><pre id="out"></pre><script src="page.js"></script></body>
 </html>

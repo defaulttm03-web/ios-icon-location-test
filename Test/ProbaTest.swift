@@ -32,7 +32,54 @@ final class ProbaTest: XCTestCase {
     }
     func test4SafariRefusedThenIcon() { safariTab("b", answer: no); icon("b", "ProbaB", answer: yes, taps: 3); locationSettings() }
 
+    // Ways out of the icon, each followed by the question for the location (WebKit bug 332895: a closed sheet refuses everything until the app is swiped away).
+    func test5SheetThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test6AllowedThenSheet() { icon("b", "ProbaB", answer: yes, taps: 1); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test7NavThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); row(0.58); sleep(4); shot("nav"); closeSheet(); ask("after-nav", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test8SafariThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.66, "safari"); ask("after-safari", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func test9MapsThenAsk() { icon("b", "ProbaB", answer: yes, taps: 0); outside(0.74, "maps"); ask("after-maps", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes) }
+    func testASettingAllowThenSheet() {
+        safariTab("b", answer: yes); allowEverywhere()
+        icon("b", "ProbaB", answer: yes, taps: 1); sheet(); ask("after-sheet", answer: yes); again(); ask("after-sheet-reload", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes)
+    }
+    func testBInsideTheSheet() { icon("b", "ProbaB", answer: no, taps: 1); row(0.50); sleep(5); shot("sheet"); ask("inside-sheet", answer: yes); closeSheet(); ask("after-sheet", answer: yes) }
+
     // MARK: steps
+
+    func row(_ y: Double) { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap() }
+    func again() { row(0.82); sleep(3) }
+    func sheet() { row(0.50); sleep(5); shot("sheet"); closeSheet() }
+    func closeSheet() {
+        if !tap(["Done", "Close"], in: [webapp, view, sb], nil, 5) { shot("no-done"); for a in [webapp, view] { dump("no-done", a) }; row(0.09) }
+        sleep(2); shot("sheet-closed")
+    }
+    func outside(_ y: Double, _ name: String) {
+        row(y); sleep(3); shot("\(name)-1")
+        tap(["Open"], in: [sb, webapp, view], nil, 3); sleep(4); shot("\(name)-2")
+        openIcon("ProbaB")
+    }
+    /// What a person does: swipes the app away in the app switcher.
+    func quit(_ name: String) {
+        XCUIDevice.shared.press(.home); sleep(1)
+        let from = sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.995))
+        from.press(forDuration: 0.1, thenDragTo: sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55)), withVelocity: .slow, thenHoldForDuration: 1)
+        sleep(2); shot("switcher"); dump("switcher", sb)
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).press(forDuration: 0.05, thenDragTo: sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.02)), withVelocity: .fast, thenHoldForDuration: 0)
+        sleep(2); shot("swiped-away")
+        openIcon(name)
+    }
+    /// Settings, Apps, Safari, Location, Other Websites: Allow.
+    func allowEverywhere() {
+        settings.terminate(); settings.launch(); sleep(2)
+        for step in ["Apps", "Safari", "Location"] {
+            let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label == %@", step)).firstMatch
+            for _ in 0..<8 where !(e.exists && e.isHittable) { settings.swipeUp() }
+            if e.exists { e.tap(); sleep(2) } else { dump("no-\(step)", settings); shot("no-\(step)"); XCTFail("no \(step)"); return }
+        }
+        shot("safari-location"); dump("safari-location", settings)
+        let all = settings.descendants(matching: .any).matching(NSPredicate(format: "label == 'Allow'")).allElementsBoundByIndex
+        all.last?.tap(); sleep(1); shot("safari-location-allow")
+    }
 
     func safariTab(_ path: String, answer: [String]) {
         open(path)
@@ -50,7 +97,7 @@ final class ProbaTest: XCTestCase {
         guard tap(["Add"], in: [safari, sb, webapp], "add") else { return }
         sleep(3)
         openIcon(name)
-        for n in 1...taps { ask("\(name)-icon-tap\(n)", answer: answer) }
+        if taps > 0 { for n in 1...taps { ask("\(name)-icon-tap\(n)", answer: answer) } }
     }
 
     func reopen(_ name: String) {
@@ -75,7 +122,7 @@ final class ProbaTest: XCTestCase {
 
     /// Taps the middle of the screen (the page is one big button) and answers every question that follows.
     func ask(_ name: String, answer: [String]) {
-        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap()
+        sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
         for n in 1...3 {
             sleep(2); shot("\(name)-\(n)")
             let from = [sb, safari, webapp, view]

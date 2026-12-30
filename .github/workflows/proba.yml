@@ -1,14 +1,14 @@
 name: Icon location on iOS
 on: [push, workflow_dispatch]
 permissions: { contents: read }
-concurrency: { group: proba, cancel-in-progress: true }
 jobs:
   proba:
     runs-on: xcode-27
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix: { test: [test1SafariThenIconsAllowed, test2FreshIconAllowed, test3IconRefusedThenRetried, test4SafariRefusedThenIcon] }
+      max-parallel: 5
+      matrix: { test: [test1SafariThenIconsAllowed, test2FreshIconAllowed, test3IconRefusedThenRetried, test4SafariRefusedThenIcon, test5SheetThenAsk, test6AllowedThenSheet, test7NavThenAsk, test8SafariThenAsk, test9MapsThenAsk, testASettingAllowThenSheet, testBInsideTheSheet] }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       T: ${{ matrix.test }}
