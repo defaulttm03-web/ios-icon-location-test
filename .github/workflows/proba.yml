@@ -1,0 +1,39 @@
+name: Icon location on iOS
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+concurrency: { group: proba, cancel-in-progress: true }
+jobs:
+  proba:
+    runs-on: xcode-27
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix: { test: [test1SafariThenIconsAllowed, test2FreshIconAllowed, test3IconRefusedThenRetried, test4SafariRefusedThenIcon] }
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      T: ${{ matrix.test }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install --quiet xcodegen && xcodegen generate
+      - name: Build, and start a clean iPhone 17 meanwhile
+        run: |
+          RT=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[] | select(.platform=="iOS" and .version=="27.2")][0].identifier')
+          ID=$(xcrun simctl create Proba "iPhone 17" "$RT"); echo "ID=$ID" >> "$GITHUB_ENV"; echo "$RT $ID"
+          xcrun simctl boot "$ID"
+          xcodebuild build-for-testing -project Proba.xcodeproj -scheme Proba -destination "id=$ID" -derivedDataPath build -quiet
+          xcrun simctl bootstatus "$ID" -b > /dev/null
+      - name: Run the case
+        run: |
+          mkdir -p out
+          python3 server.py 8123 out/answers.log &
+          xcrun simctl location "$ID" set 43.8563,18.4131
+          xcodebuild test-without-building -project Proba.xcodeproj -scheme Proba -destination "id=$ID" -derivedDataPath build -resultBundlePath out/r.xcresult -only-testing:"Test/ProbaTest/$T" > out/run.log 2>&1 || echo "some steps failed"
+          grep -E "PROBA|error:" out/run.log | head -60 || true
+          xcrun xcresulttool export attachments --path out/r.xcresult --output-path out/pictures || true
+          rm -rf out/r.xcresult
+      - name: What the iPhone answered
+        if: always()
+        run: cat out/answers.log
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with: { name: "${{ matrix.test }}", path: out, retention-days: 7 }

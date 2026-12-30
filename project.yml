@@ -1,0 +1,8 @@
+name: Proba
+options: { bundleIdPrefix: test.proba, deploymentTarget: { iOS: "26.0" } }
+settings: { SWIFT_VERSION: "5.0", CODE_SIGNING_ALLOWED: "NO", GENERATE_INFOPLIST_FILE: "YES" }
+targets:
+  App: { type: application, platform: iOS, sources: [App] }
+  Test: { type: bundle.ui-testing, platform: iOS, sources: [Test], dependencies: [{ target: App }] }
+schemes:
+  Proba: { build: { targets: { App: all, Test: [test] } }, test: { targets: [Test] } }
