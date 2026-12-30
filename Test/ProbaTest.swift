@@ -45,6 +45,14 @@ final class ProbaTest: XCTestCase {
     }
     func testBInsideTheSheet() { icon("b", "ProbaB", answer: no, taps: 1); row(0.535); sleep(12); shot("sheet"); ask("inside-sheet", answer: yes); closeSheet(); ask("after-sheet", answer: yes) }
 
+    // The same as test 6 with other ways out, and without any: which of them makes the next page be refused? Two reloads, because one could be luck.
+    func testCAllowedThenReload() { icon("b", "ProbaB", answer: yes, taps: 1); reloads() }
+    func testDAllowedSafariReload() { icon("b", "ProbaB", answer: yes, taps: 1); outside(0.683, "safari"); reloads() }
+    func testEAllowedMapsReload() { icon("b", "ProbaB", answer: yes, taps: 1); outside(0.758, "maps"); reloads() }
+    func testFAllowedNavReload() { icon("b", "ProbaB", answer: yes, taps: 1); row(0.609); sleep(12); shot("nav"); closeSheet(); reloads() }
+    func testGRefusedThenReload() { icon("b", "ProbaB", answer: no, taps: 1); reloads() }
+    func reloads() { again(); ask("reload-1", answer: yes); again(); ask("reload-2", answer: yes); quit("ProbaB"); ask("after-quit", answer: yes); again(); ask("after-quit-reload", answer: yes) }
+
     // MARK: steps
 
     func row(_ y: Double) { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap() }
@@ -161,7 +169,7 @@ final class ProbaTest: XCTestCase {
 
     /// The first start of a web app takes up to a minute here. The page has come when its own dark blue is on the screen.
     func loaded(_ name: String) {
-        let end = Date().addingTimeInterval(100), start = Date()
+        let end = Date().addingTimeInterval(240), start = Date()
         repeat {
             if let c = XCUIScreen.main.screenshot().image.cgImage, let px = c.cropping(to: CGRect(x: c.width / 12, y: c.height * 45 / 100, width: 1, height: 1)) {
                 var p = [UInt8](repeating: 0, count: 4)
