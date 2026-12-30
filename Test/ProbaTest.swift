@@ -59,7 +59,8 @@ final class ProbaTest: XCTestCase {
 
     func row(_ y: Double) { sb.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: y)).tap() }
     func again() { row(0.833); sleep(6); loaded("again") }
-    func sheet() { row(0.535); sleep(12); shot("sheet"); for a in [webapp, view, sb] where a == sb || a.state == .runningForeground { dump("sheet", a) }; closeSheet() }
+    /// The page inside has to be there before the sheet is closed: an empty sheet says nothing.
+    func sheet() { row(0.535); sleep(8); loaded("sheet"); shot("sheet"); for a in [webapp, view, sb] where a == sb || a.state == .runningForeground { dump("sheet", a) }; closeSheet() }
     func closeSheet() {
         if !tap(["Done", "Close"], in: [webapp, view, sb], nil, 5) { shot("no-done"); for a in [webapp, view] { dump("no-done", a) }; row(0.09) }
         sleep(2); shot("sheet-closed")
