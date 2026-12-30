@@ -110,22 +110,31 @@ final class ProbaTest: XCTestCase {
         safariTab("a", answer: yes); icon("b", "ProbaB", answer: yes, taps: 1)
         screenTime("Don"); fresh(); ask("icon-locked", answer: yes); safariTab("a", answer: yes)
     }
-    /// Settings, Screen Time, Content & Privacy Restrictions, Location Services: "Allow Changes" or "Don’t Allow Changes".
+    /// Settings, Screen Time, Content & Privacy Restrictions and, in iOS 27, one of its two last sections: "Allow Changes" or "Don’t Allow Changes" for Location Services.
     func screenTime(_ choice: String) {
         settings.terminate(); settings.launch(); sleep(2)
-        for step in ["Screen Time", "Content & Privacy Restrictions", "Location Services"] {
-            let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", step, XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
-            for _ in 0..<8 where !(e.exists && e.isHittable) { settings.swipeUp() }
-            guard e.exists else { say("no \(step)"); shot("no-\(step)"); dump("no-\(step)", settings); XCTFail("no \(step)"); return }
-            e.tap(); sleep(3); shot("st-\(step)"); dump("st-\(step)", settings); say("after \(step)")
-            if step.hasPrefix("Content") { let w = settings.switches.firstMatch; if w.exists, (w.value as? String) == "0" { w.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); sleep(2); shot("st-on"); say("switched on") } }
+        guard go("Screen Time"), go("Content & Privacy Restrictions") else { XCTFail("no Screen Time"); return }
+        let w = settings.switches.firstMatch
+        if w.exists, (w.value as? String) == "0" { w.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); sleep(2); shot("st-on"); say("switched on") }
+        if !go("Location Services", 4) {
+            var found = false
+            for section in ["Allow Changes to Settings", "Privacy Restrictions"] where !found {
+                if go(section) { found = go("Location Services", 4); if !found { settings.navigationBars.buttons.firstMatch.tap(); sleep(2) } }
+            }
+            guard found else { XCTFail("no Location Services"); return }
         }
-        let c = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH 'Allow Changes'", choice)).firstMatch
-        if c.exists { c.tap(); sleep(2) } else { XCTFail("no choice \(choice)") }
-        shot("st-\(choice)"); say("chosen \(choice)")
+        let c = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS 'Allow'", choice)).allElementsBoundByIndex.last { $0.isHittable }
+        if let c { c.tap(); sleep(2) } else { XCTFail("no choice \(choice)") }
+        shot("st-\(choice)"); dump("st-\(choice)", settings); say("chosen \(choice)")
+    }
+    @discardableResult func go(_ step: String, _ swipes: Int = 8) -> Bool {
+        let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", step, XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
+        for _ in 0..<swipes where !(e.exists && e.isHittable) { settings.swipeUp() }
+        guard e.exists && e.isHittable else { say("no \(step)"); shot("no-\(step)"); dump("no-\(step)", settings); return false }
+        e.tap(); sleep(3); shot("st-\(step)"); dump("st-\(step)", settings); say("after \(step)"); return true
     }
     func say(_ what: String) {
-        let l = settings.descendants(matching: .any).matching(NSPredicate(format: "label != ''")).allElementsBoundByIndex.prefix(60).map(\.label)
+        let l = settings.descendants(matching: .any).matching(NSPredicate(format: "label != ''")).allElementsBoundByIndex.prefix(140).map(\.label)
         print("PROBA settings \(what): \(NSOrderedSet(array: l).array.map { "\($0)".prefix(60) }.joined(separator: " | "))")
     }
 
