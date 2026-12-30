@@ -98,6 +98,37 @@ final class ProbaTest: XCTestCase {
         }
     }
 
+    /// Screen Time can lock Location Services: who has the permission keeps it, a new program gets nothing. Is that the icon's refusal without a question?
+    func testNScreenTimeLock() {
+        safariTab("a", answer: yes); icon("b", "ProbaB", answer: yes, taps: 0)
+        screenTime("Don"); fresh(); ask("icon-locked", answer: yes); again(); ask("icon-locked-reload", answer: yes)
+        safariTab("a", answer: yes)
+        screenTime("Allow"); fresh(); ask("icon-unlocked", answer: yes)
+    }
+    /// The same when the icon already had the location before the lock.
+    func testOAllowedThenLock() {
+        safariTab("a", answer: yes); icon("b", "ProbaB", answer: yes, taps: 1)
+        screenTime("Don"); fresh(); ask("icon-locked", answer: yes); safariTab("a", answer: yes)
+    }
+    /// Settings, Screen Time, Content & Privacy Restrictions, Location Services: "Allow Changes" or "Don’t Allow Changes".
+    func screenTime(_ choice: String) {
+        settings.terminate(); settings.launch(); sleep(2)
+        for step in ["Screen Time", "Content & Privacy Restrictions", "Location Services"] {
+            let e = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND elementType != %d", step, XCUIElement.ElementType.navigationBar.rawValue)).firstMatch
+            for _ in 0..<8 where !(e.exists && e.isHittable) { settings.swipeUp() }
+            guard e.exists else { say("no \(step)"); shot("no-\(step)"); dump("no-\(step)", settings); XCTFail("no \(step)"); return }
+            e.tap(); sleep(3); shot("st-\(step)"); dump("st-\(step)", settings); say("after \(step)")
+            if step.hasPrefix("Content") { let w = settings.switches.firstMatch; if w.exists, (w.value as? String) == "0" { w.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap(); sleep(2); shot("st-on"); say("switched on") } }
+        }
+        let c = settings.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ AND label ENDSWITH 'Allow Changes'", choice)).firstMatch
+        if c.exists { c.tap(); sleep(2) } else { XCTFail("no choice \(choice)") }
+        shot("st-\(choice)"); say("chosen \(choice)")
+    }
+    func say(_ what: String) {
+        let l = settings.descendants(matching: .any).matching(NSPredicate(format: "label != ''")).allElementsBoundByIndex.prefix(60).map(\.label)
+        print("PROBA settings \(what): \(NSOrderedSet(array: l).array.map { "\($0)".prefix(60) }.joined(separator: " | "))")
+    }
+
     // MARK: steps
 
     /// The Mac under the iPhone does what the iPhone cannot do to itself.

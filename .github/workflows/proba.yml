@@ -11,8 +11,8 @@ jobs:
       matrix:
         include:
           # a free Mac is rare, so each job that gets one goes through everything, the most important first
-          - { group: one, tests: "testLNeverInSettings test3IconRefusedThenRetried" }
-          - { group: two, tests: "testKTakenAway testLNeverInSettings" }
+          - { group: one, tests: "testNScreenTimeLock" }
+          - { group: two, tests: "testOAllowedThenLock testNScreenTimeLock" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
       TESTS: ${{ matrix.tests }}
