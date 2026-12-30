@@ -116,8 +116,15 @@ final class ProbaTest: XCTestCase {
 
     func open(_ path: String) {
         XCUIDevice.shared.system.open(URL(string: "http://localhost:8123/\(path)/")!)
-        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40)); sleep(5)
-        tap(["Continue", "Not Now", "Close"], in: [safari], nil, 1)
+        XCTAssertTrue(safari.wait(for: .runningForeground, timeout: 40))
+        // the first page of a clean Safari is slow; "Close" is not tapped here because that is also the name of the button that stops loading
+        for n in 1...3 {
+            if safari.buttons["again"].waitForExistence(timeout: 30) { sleep(1); return }
+            shot("not-loaded-\(n)")
+            tap(["Continue", "Not Now"], in: [safari], nil, 1)
+            XCUIDevice.shared.system.open(URL(string: "http://localhost:8123/\(path)/")!)
+        }
+        dump("not-loaded", safari); XCTFail("page \(path) not loaded")
     }
 
     /// Taps the middle of the screen (the page is one big button) and answers every question that follows.

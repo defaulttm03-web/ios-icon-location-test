@@ -4,14 +4,18 @@ permissions: { contents: read }
 jobs:
   proba:
     runs-on: xcode-27
-    timeout-minutes: 25
+    timeout-minutes: 70
     strategy:
       fail-fast: false
-      max-parallel: 5
-      matrix: { test: [test1SafariThenIconsAllowed, test2FreshIconAllowed, test3IconRefusedThenRetried, test4SafariRefusedThenIcon, test5SheetThenAsk, test6AllowedThenSheet, test7NavThenAsk, test8SafariThenAsk, test9MapsThenAsk, testASettingAllowThenSheet, testBInsideTheSheet] }
+      matrix:
+        include:
+          - { group: sheet, tests: "test5SheetThenAsk test6AllowedThenSheet testBInsideTheSheet" }
+          - { group: exits, tests: "test8SafariThenAsk test9MapsThenAsk test7NavThenAsk" }
+          - { group: first, tests: "test2FreshIconAllowed test3IconRefusedThenRetried test1SafariThenIconsAllowed" }
+          - { group: settings, tests: "testASettingAllowThenSheet test4SafariRefusedThenIcon" }
     env:
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
-      T: ${{ matrix.test }}
+      TESTS: ${{ matrix.tests }}
     steps:
       - uses: actions/checkout@v5
       - run: brew install --quiet xcodegen && xcodegen generate
@@ -24,18 +28,23 @@ jobs:
           xcrun simctl boot "$ID"
           xcodebuild build-for-testing -project Proba.xcodeproj -scheme Proba -destination "id=$ID" -derivedDataPath build -quiet
           date; xcrun simctl bootstatus "$ID" -b > /dev/null; date
-      - name: Run the case
+      - name: Run the cases, each on an erased iPhone
         run: |
-          mkdir -p out
-          python3 server.py 8123 out/answers.log &
-          xcrun simctl location "$ID" set 43.8563,18.4131
-          xcodebuild test-without-building -project Proba.xcodeproj -scheme Proba -destination "id=$ID" -derivedDataPath build -resultBundlePath out/r.xcresult -only-testing:"Test/ProbaTest/$T" > out/run.log 2>&1 || echo "some steps failed"
-          grep -E "PROBA|error:" out/run.log | head -60 || true
-          xcrun xcresulttool export attachments --path out/r.xcresult --output-path out/pictures || true
-          rm -rf out/r.xcresult
-      - name: What the iPhone answered
-        if: always()
-        run: cat out/answers.log
+          mkdir -p out; first=1
+          for T in $TESTS; do
+            O=out/$T; mkdir -p "$O"; echo "=== $T"; date
+            if [ -z "$first" ]; then xcrun simctl shutdown "$ID"; xcrun simctl erase "$ID"; xcrun simctl boot "$ID"; xcrun simctl bootstatus "$ID" -b > /dev/null; fi
+            first=
+            python3 server.py 8123 "$O/answers.log" > "$O/server.log" 2>&1 & S=$!
+            curl -s --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null -w "server %{http_code}\n" http://localhost:8123/b/
+            xcrun simctl location "$ID" set 43.8563,18.4131
+            xcodebuild test-without-building -project Proba.xcodeproj -scheme Proba -destination "id=$ID" -derivedDataPath build -resultBundlePath "$O/r.xcresult" -only-testing:"Test/ProbaTest/$T" > "$O/run.log" 2>&1 || echo "some steps failed"
+            kill $S || true
+            grep -E "PROBA|error:" "$O/run.log" | head -60 || true
+            echo "--- what the iPhone answered"; cat "$O/answers.log" || true
+            xcrun xcresulttool export attachments --path "$O/r.xcresult" --output-path "$O/pictures" || true
+            rm -rf "$O/r.xcresult"
+          done
       - uses: actions/upload-artifact@v6
         if: always()
-        with: { name: "${{ matrix.test }}", path: out, retention-days: 7 }
+        with: { name: "${{ matrix.group }}", path: out, retention-days: 7 }

@@ -1,6 +1,6 @@
 """Test pages for the iOS simulator. /a/ is a bare page, /b/ has strict headers, a manifest and a service worker.
 Usage: python3 server.py <port> <log file>"""
-import json, socket, sys, time
+import json, socket, socketserver, sys, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -46,8 +46,8 @@ class Handler(BaseHTTPRequestHandler):
             f.write(time.strftime("%H:%M:%S ") + body + "\n")
         self.reply("", "text/plain")
 
-    def log_message(self, *_):
-        pass
+    def log_message(self, form, *a):
+        print(time.strftime("%H:%M:%S"), form % a, flush=True)
 
 
 class Server(ThreadingHTTPServer):
@@ -55,7 +55,7 @@ class Server(ThreadingHTTPServer):
 
     def server_bind(self):
         self.socket.setsockopt(socket.IPPROTO_IPV6, socket.IPV6_V6ONLY, 0)  # localhost is ::1 and 127.0.0.1
-        super().server_bind()
+        socketserver.TCPServer.server_bind(self)  # HTTPServer also looks up the computer's name, which can take half a minute on a Mac
 
 
 Server(("::", int(sys.argv[1])), Handler).serve_forever()
